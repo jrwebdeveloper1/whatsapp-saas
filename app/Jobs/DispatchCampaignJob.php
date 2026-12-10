@@ -37,9 +37,11 @@ class DispatchCampaignJob implements ShouldQueue
 
     public function handle(): void
     {
-        $campaign = Campaign::withoutGlobalScope(TenantScope::class)->find($this->campaignId);
+        $campaign = Campaign::withoutGlobalScope(TenantScope::class)
+            ->with('wabaAccount.tenant')
+            ->find($this->campaignId);
 
-        if (! $campaign) {
+        if (! $campaign || ! $campaign->wabaAccount?->tenant || $campaign->wabaAccount->tenant->isSuspended()) {
             return;
         }
 

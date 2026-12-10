@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Contracts\WhatsAppClientInterface;
 use App\Models\User;
 use App\Services\ModuleManager;
+use App\Services\SettingsManager;
 use App\Services\TenantContext;
 use App\Services\WhatsApp\FakeMetaDriver;
 use App\Services\WhatsApp\MetaCloudDriver;
@@ -17,6 +18,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(TenantContext::class);
+        $this->app->singleton(SettingsManager::class);
         $driver = env('WHATSAPP_DRIVER', 'meta') === 'fake'
             ? FakeMetaDriver::class
             : MetaCloudDriver::class;
@@ -25,6 +27,8 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        app(SettingsManager::class)->applyRuntimeConfig();
+
         Blade::if('module', function (string $moduleKey): bool {
             return app(ModuleManager::class)->isEnabled($moduleKey);
         });

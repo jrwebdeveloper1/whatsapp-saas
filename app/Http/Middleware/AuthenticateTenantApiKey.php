@@ -41,6 +41,10 @@ class AuthenticateTenantApiKey
                 return response()->json(['message' => 'Invalid or expired API key.'], 401);
             }
 
+            if ($apiKey->tenant->isSuspended()) {
+                return response()->json(['message' => 'Workspace is suspended.'], 403);
+            }
+
             if ($requiredScope !== null && ! $apiKey->hasScope($requiredScope)) {
                 return response()->json(['message' => "Missing required API key scope [{$requiredScope}]."], 403);
             }

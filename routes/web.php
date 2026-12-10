@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\MediaProxyController;
+use App\Http\Controllers\PasswordSetupController;
 use App\Http\Controllers\TeamInvitationController;
 use App\Http\Controllers\Webhooks\MetaDataDeletionController;
 use App\Livewire\Auth\Login;
@@ -17,9 +18,11 @@ use App\Livewire\Modules\TemplateBuilder;
 use App\Livewire\Modules\WhiteLabelSettings;
 use App\Livewire\Settings\TenantModules;
 use App\Livewire\Settings\WhatsAppConnections;
+use App\Livewire\SuperAdmin\CustomerDirectory;
 use App\Livewire\SuperAdmin\FailedWebhooksInspector;
 use App\Livewire\SuperAdmin\GlobalModules;
 use App\Livewire\SuperAdmin\RateCardManager;
+use App\Livewire\SuperAdmin\SystemSettings;
 use App\Models\Tenant;
 use App\Services\AuditLogger;
 use Illuminate\Http\Request;
@@ -43,6 +46,12 @@ Route::get('/media/proxy/{message}', [MediaProxyController::class, 'show'])
 Route::get('/invitations/accept/{token}', [TeamInvitationController::class, 'accept'])
     ->middleware('signed')
     ->name('invitations.accept');
+
+Route::get('/password-setup/{user}', [PasswordSetupController::class, 'show'])
+    ->middleware('signed')
+    ->name('password.setup');
+Route::post('/password-setup/{user}', [PasswordSetupController::class, 'store'])
+    ->middleware('signed');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', Login::class)->name('login');
@@ -165,3 +174,21 @@ Route::middleware(['auth', 'tenant', 'super_admin'])->prefix('super-admin')->gro
     Route::get('/failed-webhooks', FailedWebhooksInspector::class)->name('super-admin.failed-webhooks');
     Route::get('/rate-cards', RateCardManager::class)->name('super-admin.rate-cards');
 });
+
+Route::middleware(['auth', 'tenant', 'super_admin'])->group(function () {
+    Route::get('/admin/tenants', CustomerDirectory::class)->name('admin.tenants');
+    Route::get('/admin/settings', SystemSettings::class)->name('admin.settings');
+});
+
+Route::post('/admin/impersonation/exit', function (Request $request, AuditLogger $auditLogger) {
+    $impersonatedTenantId = $request->session()->pull('impersonated_tenant_id');
+    $request->session()->forget('impersonator_id');
+
+    $auditLogger->log(
+        action: 'support.impersonation_exited',
+        tenantId: $impersonatedTenantId ? (int) $impersonatedTenantId : null,
+        userId: auth()->id(),
+    );
+
+    return redirect()->route('admin.tenants');
+})->middleware(['auth', 'super_admin'])->name('admin.impersonation.exit');

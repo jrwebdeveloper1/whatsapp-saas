@@ -68,7 +68,7 @@ class SendCampaignBatchJob implements ShouldQueue
             ->with(['wabaAccount.tenant', 'template', 'mediaCache'])
             ->find($this->campaignId);
 
-        if (! $campaign || ! $campaign->wabaAccount || ! $campaign->template) {
+        if (! $campaign || ! $campaign->wabaAccount || ! $campaign->template || ! $campaign->wabaAccount->tenant || $campaign->wabaAccount->tenant->isSuspended()) {
             return;
         }
 

@@ -39,6 +39,32 @@ class Login extends Component
         session()->regenerate();
 
         $user = Auth::user();
+
+        if (! $user->isSuperAdmin()) {
+            $tenant = $user->currentTenant ?? $user->tenants()->first();
+            if ($tenant && $tenant->isSuspended()) {
+                $activeTenant = $user->tenants()->where('status', '!=', 'suspended')->first();
+                if (! $activeTenant) {
+                    Auth::logout();
+                    session()->invalidate();
+                    session()->regenerateToken();
+
+                    $auditLogger->log(
+                        action: 'auth.login_blocked_suspended',
+                        auditable: $tenant,
+                        tenantId: $tenant->id,
+                        userId: $user->id,
+                    );
+
+                    $this->addError('email', 'Your workspace is currently suspended.');
+
+                    return;
+                }
+
+                $user->forceFill(['current_tenant_id' => $activeTenant->id])->saveQuietly();
+            }
+        }
+
         $user->forceFill(['last_login_at' => now()])->saveQuietly();
 
         if ($user->current_tenant_id) {

@@ -35,12 +35,14 @@ class InvoiceService
             'description' => "Wallet top-up via {$gateway}",
         ]);
 
+        $taxRate = ((float) config('services.billing.default_tax_percent', 18)) / 100;
         $taxCents = ($gstin || strtoupper($currency) === 'INR')
-            ? (int) round($amountCents * 0.18)
+            ? (int) round($amountCents * $taxRate)
             : 0;
 
+        $prefix = config('services.billing.invoice_prefix', 'INV');
         $nextSeq = Invoice::withoutGlobalScope(TenantScope::class)->count() + 1;
-        $invoiceNumber = sprintf('INV-%s-%04d', now()->format('Y'), $nextSeq);
+        $invoiceNumber = sprintf('%s-%s-%04d', $prefix, now()->format('Y'), $nextSeq);
 
         return Invoice::withoutGlobalScope(TenantScope::class)->create([
             'tenant_id' => $tenant->id,
